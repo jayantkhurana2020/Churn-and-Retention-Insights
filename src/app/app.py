@@ -11,6 +11,7 @@ pass --use_local_csv to the Streamlit app which will read CSV directly.
 """
 
 import os
+import time
 import datetime
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -24,6 +25,7 @@ app = FastAPI(title="Churn Retention API")
 ARTIFACTS_DIR = Path("../artifacts")
 PIPE_PATH = ARTIFACTS_DIR / "logreg_pipeline.joblib"
 SCORED_PATH = ARTIFACTS_DIR / "scored_customers.csv"
+start_time = time.time()
 
 # Load resources at startup
 model = None
@@ -63,8 +65,17 @@ def load_artifacts():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model_loaded": model is not None, "scored_loaded": scored_df is not None}
-
+    return {
+        "status": "ok",
+        "model_loaded": model is not None,
+        "scored_loaded": scored_df is not None,
+        "model_name": getattr(model, "name", None),
+        "model_version": getattr(model, "version", None),
+        "data_rows": len(scored_df) if scored_df is not None else None,
+        "uptime_seconds": time.time() - start_time,
+        "environment": os.getenv("ENV", "development"),
+        "timestamp": datetime.utcnow().isoformat()
+    }
 @app.get("/customers")
 def list_customers(country: Optional[str] = None, risk: Optional[str] = None, local_risk: Optional[str] = None, limit: int = 100):
     """Return customers filtered by country and risk tiers.
